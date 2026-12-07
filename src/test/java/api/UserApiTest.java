@@ -1,5 +1,11 @@
 package api;
 
+import static org.hamcrest.Matchers.equalTo;
+import java.util.HashMap;
+
+import config.Config;
+import specifications.RequestSpecs;
+
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import org.testng.Assert;
@@ -8,58 +14,110 @@ import org.testng.annotations.Test;
 
 public class UserApiTest {
 
-    @BeforeClass
-    public void setup() {
-        RestAssured.baseURI = "https://reqres.in/api";
-    }
+	@BeforeClass
+	public void setup() {
+		RestAssured.baseURI = Config.BASE_URL;
+	}
 
-    @Test
-    public void testGetSingleUser() {
-        Response response = RestAssured
-                .given()
-                .header("x-api-key", "reqres-free-v1")
-                .when()
-                .get("/users/2");
+	@Test
+	public void testGetSingleUser() {
+		Response response = RestAssured.given().spec(RequestSpecs.getRequestSpec()).when().get("/users/2");
 
-        Assert.assertEquals(response.getStatusCode(), 200,
-                "Expected status code 200 for a valid user");
+		// Validate status code
+		Assert.assertEquals(response.getStatusCode(), 200);
 
-        String email = response.jsonPath().getString("data.email");
-        Assert.assertTrue(email.contains("@"), "Email field should look like a real email");
+		// Validate multiple JSON fields
+		int id = response.jsonPath().getInt("data.id");
+		String firstName = response.jsonPath().getString("data.first_name");
+		String lastName = response.jsonPath().getString("data.last_name");
+		String email = response.jsonPath().getString("data.email");
 
-        System.out.println("Fetched user email: " + email);
-    }
+		Assert.assertEquals(id, 2);
+		Assert.assertEquals(firstName, "Janet");
+		Assert.assertEquals(lastName, "Weaver");
+		Assert.assertTrue(email.contains("@"));
 
-    @Test
-    public void testGetUserNotFound() {
-        Response response = RestAssured
-                .given()
-                .header("x-api-key", "reqres-free-v1")
-                .when()
-                .get("/users/999");
+		System.out.println("First name: " + firstName);
+		System.out.println("Last name: " + lastName);
+		System.out.println("Email: " + email);
+	}
 
-        Assert.assertEquals(response.getStatusCode(), 404,
-                "Expected status code 404 for a non-existent user");
-    }
+	@Test
+	public void testGetUserNotFound() {
+		Response response = RestAssured.given().spec(RequestSpecs.getRequestSpec()).when().get("/users/999");
 
-    @Test
-    public void testCreateUser() {
-        String requestBody = "{ \"name\": \"pranjal\", \"job\": \"QA Engineer\" }";
+		Assert.assertEquals(response.getStatusCode(), 404, "Expected status code 404 for a non-existent user");
+	}
 
-        Response response = RestAssured
-                .given()
-                .header("x-api-key", "reqres-free-v1")
-                .header("Content-Type", "application/json")
-                .body(requestBody)
-                .when()
-                .post("/users");
+	@Test
+	public void testCreateUser() {
+		String requestBody = "{ \"name\": \"pranjal\", \"job\": \"QA Engineer\" }";
 
-        Assert.assertEquals(response.getStatusCode(), 201,
-                "Expected status code 201 when creating a new user");
+		Response response = RestAssured.given().spec(RequestSpecs.jsonRequestSpec()).body(requestBody).when()
+				.post("/users");
+		Assert.assertEquals(response.getStatusCode(), 201, "Expected status code 201 when creating a new user");
+		Assert.assertEquals(response.jsonPath().getString("name"), "pranjal",
+				"Returned name should match what was sent");
+		System.out.println("Status: " + response.getStatusCode());
+		System.out.println("Response: " + response.asString());
+	}
 
-        String createdName = response.jsonPath().getString("name");
-        Assert.assertEquals(createdName, "pranjal", "Returned name should match what was sent");
+	@Test
+	public void testGetUserWithFluentAssertions() {
 
-        System.out.println("Created user response: " + response.asString());
-    }
+		RestAssured.given().spec(RequestSpecs.getRequestSpec()).when().get("/users/2").then().statusCode(200)
+				.body("data.id", equalTo(2)).body("data.first_name", equalTo("Janet"))
+				.body("data.last_name", equalTo("Weaver"));
+	}
+
+	@Test
+	public void testCreateUserUsingHashMap() {
+
+		HashMap<String, String> requestBody = new HashMap<>();
+
+		requestBody.put("name", "Pranjal");
+		requestBody.put("job", "Automation Tester");
+
+		Response response = RestAssured.given().spec(RequestSpecs.jsonRequestSpec()).body(requestBody).when()
+				.post("/users");
+
+		Assert.assertEquals(response.getStatusCode(), 201);
+
+		Assert.assertEquals(response.jsonPath().getString("name"), "Pranjal");
+
+		System.out.println("Response: " + response.asString());
+	}
+
+	@Test
+	public void testUpdateUser() {
+
+		HashMap<String, String> requestBody = new HashMap<>();
+
+		requestBody.put("name", "Pranjal");
+		requestBody.put("job", "Senior QA Engineer");
+
+		Response response = RestAssured.given().spec(RequestSpecs.jsonRequestSpec()).pathParam("id", 2)
+				.body(requestBody).when().put("/users/{id}");
+
+		System.out.println("PUT Status: " + response.getStatusCode());
+		System.out.println("PUT Response: " + response.asPrettyString());
+		Assert.assertEquals(response.getStatusCode(), 200);
+
+		Assert.assertEquals(response.jsonPath().getString("name"), "Pranjal");
+
+		Assert.assertEquals(response.jsonPath().getString("job"), "Senior QA Engineer");
+
+	}
+
+	@Test
+	public void testDeleteUser() {
+
+		Response response = RestAssured.given().spec(RequestSpecs.getRequestSpec()).pathParam("id", 2).when()
+				.delete("/users/{id}");
+
+		System.out.println("DELETE Status: " + response.getStatusCode());
+
+		Assert.assertEquals(response.getStatusCode(), 204, "Expected status code 204 after deleting user");
+	}
+
 }
