@@ -1,1 +1,19 @@
-/target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Maven build output
+target/
+
+# TestNG reports
+test-output/
+
+# Eclipse configuration
+.metadata/
+.settings/
+.classpath
+.project
+
+# Local environment secrets
+.env
