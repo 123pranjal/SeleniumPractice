@@ -14,6 +14,8 @@ import io.restassured.response.Response;
 
 import org.testng.Assert;
 
+import java.util.HashMap;
+
 public class GetUserSteps {
 
     private Response response;
@@ -34,6 +36,22 @@ public class GetUserSteps {
                 .get("/users/{id}");
     }
 
+    @When("I create a user with name {string} and job {string}")
+    public void createUser(String name, String job) {
+
+        HashMap<String, String> requestBody = new HashMap<>();
+
+        requestBody.put("name", name);
+        requestBody.put("job", job);
+
+        response = RestAssured
+                .given()
+                .spec(RequestSpecs.jsonRequestSpec())
+                .body(requestBody)
+                .when()
+                .post("/users");
+    }
+
     @Then("the response status code should be {int}")
     public void verifyStatusCode(int statusCode) {
         Assert.assertEquals(
@@ -47,6 +65,15 @@ public class GetUserSteps {
 
         String actualName =
                 response.jsonPath().getString("data.first_name");
+
+        Assert.assertEquals(actualName, expectedName);
+    }
+
+    @And("the created user's name should be {string}")
+    public void Name(String expectedName) {
+
+        String actualName =
+                response.jsonPath().getString("name");
 
         Assert.assertEquals(actualName, expectedName);
     }
