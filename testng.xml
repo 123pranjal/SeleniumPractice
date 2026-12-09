@@ -22,4 +22,10 @@
         </classes>
     </test>
 
+    <test name="CucumberApiTests">
+        <classes>
+            <class name="runners.TestRunner"/>
+        </classes>
+    </test>
+
 </suite>
